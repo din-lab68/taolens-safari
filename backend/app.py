@@ -3,6 +3,8 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+import logging
+logger = logging.getLogger("uvicorn.error")
 
 app = FastAPI(title="TaoLens Translation API")
 
@@ -37,6 +39,32 @@ async def translate(payload: TranslationRequest):
         if not translated:
             raise ValueError("Empty translation")
         return {"translation": translated}
-    except Exception:
-        # Do not return submitted text or provider details in error responses.
-        raise HTTPException(status_code=502, detail="Translation provider unavailable")
+    except httpx.HTTPStatusError as exc:
+        logger.error(
+            "Translation provider HTTP error: status=%s",
+            exc.response.status_code
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Translation provider unavailable"
+        )
+
+    except httpx.RequestError as exc:
+        logger.error(
+            "Translation provider connection error: %s",
+            type(exc).__name__
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Translation provider unavailable"
+        )
+
+    except Exception as exc:
+        logger.error(
+            "Translation processing error: %s",
+            type(exc).__name__
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Translation provider unavailable"
+        )
