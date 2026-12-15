@@ -3,493 +3,476 @@
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#101b2a">
-<title>TaoLens — Product Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff0f5">
+<title>WifeTao — Taobao Translator</title>
 
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
 :root {
-  --bg: #101b2a;
-  --panel: #182638;
-  --panel2: #202f42;
-  --line: rgba(200,220,240,.12);
-  --text: #edf2f7;
-  --muted: #91a2b6;
-  --accent: #8ba9c7;
-  --white: #fff;
+  --bg:#fff5f8;
+  --surface:#ffffff;
+  --surface2:#fff0f5;
+  --text:#30232a;
+  --muted:#927d87;
+  --accent:#d86b96;
+  --accent2:#b94e78;
+  --border:#f1dce5;
+  --shadow:0 5px 22px rgba(130,70,95,.07);
 }
 
-* { box-sizing: border-box; }
+body.dark {
+  --bg:#101b2a;
+  --surface:#19283b;
+  --surface2:#22344a;
+  --text:#edf3fa;
+  --muted:#9aadc1;
+  --accent:#9bb9d8;
+  --accent2:#c3d9ef;
+  --border:rgba(190,215,240,.13);
+  --shadow:0 8px 25px rgba(0,0,0,.15);
+}
+
+* { box-sizing:border-box; }
 
 body {
-  margin: 0;
-  font-family: Inter, sans-serif;
-  background:
-    radial-gradient(ellipse at 80% 0%, #263b52 0%, transparent 42%),
-    var(--bg);
-  color: var(--text);
-  min-height: 100vh;
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  transition:background .3s,color .3s;
+  min-height:100vh;
 }
 
-button, input { font: inherit; }
-
-button { cursor: pointer; }
+button,input { font:inherit; }
+button { cursor:pointer; }
 
 header {
-  height: 70px;
-  padding: 0 5%;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--line);
-  background: rgba(16,27,42,.86);
-  backdrop-filter: blur(18px);
-  position: sticky;
-  top: 0;
-  z-index: 10;
+  height:64px;
+  padding:0 16px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:var(--surface);
+  border-bottom:1px solid var(--border);
+  position:sticky;
+  top:0;
+  z-index:20;
 }
 
-.brand {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: 3px;
+.logo {
+  font-size:23px;
+  font-weight:850;
+  letter-spacing:-1px;
+  color:var(--accent2);
 }
 
-.brand span { color: #91aecb; }
+.logo small {
+  display:block;
+  font-size:9px;
+  letter-spacing:1.5px;
+  color:var(--muted);
+  font-weight:600;
+  margin-top:1px;
+}
 
-.header-right {
-  color: var(--muted);
-  font-size: 11px;
-  letter-spacing: 1.5px;
+.theme-btn {
+  width:40px;
+  height:40px;
+  border:1px solid var(--border);
+  background:var(--surface2);
+  color:var(--text);
+  border-radius:50%;
+  font-size:18px;
 }
 
 .container {
-  max-width: 1120px;
-  padding: 35px 20px 70px;
-  margin: auto;
-}
-
-.eyebrow {
-  color: #9cb4ce;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 2px;
+  max-width:760px;
+  margin:auto;
+  padding:17px 14px 50px;
 }
 
 .search {
-  display: flex;
-  padding: 7px;
-  border: 1px solid var(--line);
-  background: rgba(255,255,255,.045);
-  border-radius: 13px;
-  max-width: 650px;
-  margin-bottom: 28px;
-  transition: border .3s, box-shadow .3s;
-}
-
-.search:focus-within {
-  border-color: #7899ba;
-  box-shadow: 0 0 0 3px rgba(120,153,186,.12);
+  display:flex;
+  padding:6px;
+  gap:7px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:13px;
+  box-shadow:var(--shadow);
 }
 
 .search input {
-  background: transparent;
-  border: 0;
-  outline: 0;
-  color: white;
-  padding: 12px;
-  flex: 1;
-  min-width: 0;
-  font-size: 13px;
+  flex:1;
+  min-width:0;
+  padding:11px 10px;
+  border:0;
+  outline:0;
+  background:transparent;
+  color:var(--text);
+  font-size:13px;
 }
-
-.search input::placeholder { color: #71849a; }
 
 .search button {
-  background: #dce5ee;
-  color: #172536;
-  border: 0;
-  border-radius: 9px;
-  padding: 0 23px;
-  font-size: 12px;
-  font-weight: 800;
-  transition: .25s;
-}
-
-.search button:hover {
-  background: white;
-  transform: translateY(-1px);
+  border:0;
+  border-radius:9px;
+  padding:0 17px;
+  background:var(--accent);
+  color:white;
+  font-weight:750;
+  font-size:12px;
 }
 
 .status {
-  color: var(--muted);
-  font-size: 13px;
-  padding: 10px 0;
+  font-size:12px;
+  color:var(--muted);
+  padding:12px 3px;
 }
 
-.hidden { display: none !important; }
+.hidden { display:none !important; }
 
-.product-layout {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 22px;
-  align-items: start;
+.product {
+  margin-top:17px;
+  animation:appear .35s ease;
 }
 
-.panel {
-  background: linear-gradient(145deg, #1c2c40, #172537);
-  border: 1px solid var(--line);
-  border-radius: 19px;
-  overflow: hidden;
-  box-shadow: 0 15px 40px rgba(0,0,0,.13);
+@keyframes appear {
+  from { opacity:0; transform:translateY(9px); }
+  to { opacity:1; transform:translateY(0); }
 }
 
 .gallery {
-  position: relative;
-  background: #edf0f3;
-  min-height: 390px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
+  background:white;
+  border-radius:17px;
+  overflow:hidden;
+  position:relative;
+  border:1px solid var(--border);
 }
 
-.gallery img {
-  width: 100%;
-  height: 390px;
-  object-fit: contain;
-  transition: opacity .3s, transform .5s;
-}
-
-.gallery img.changing {
-  opacity: .3;
-  transform: scale(.97);
+.main-image {
+  width:100%;
+  height:320px;
+  object-fit:contain;
+  display:block;
+  transition:opacity .2s,transform .3s;
 }
 
 .image-count {
-  position: absolute;
-  right: 15px;
-  bottom: 14px;
-  background: rgba(20,30,42,.8);
-  color: white;
-  padding: 7px 11px;
-  font-size: 10px;
-  border-radius: 30px;
-  backdrop-filter: blur(8px);
+  position:absolute;
+  bottom:11px;
+  right:12px;
+  background:rgba(0,0,0,.58);
+  color:white;
+  padding:5px 10px;
+  border-radius:20px;
+  font-size:10px;
 }
 
-.thumb-list {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 12px 15px;
+.thumbs {
+  display:flex;
+  gap:8px;
+  overflow-x:auto;
+  padding:10px;
+  background:var(--surface);
 }
 
 .thumb {
-  width: 55px;
-  height: 55px;
-  flex: 0 0 55px;
-  border-radius: 9px;
-  object-fit: contain;
-  background: white;
-  border: 2px solid transparent;
-  cursor: pointer;
+  width:53px;
+  height:53px;
+  flex:0 0 53px;
+  object-fit:contain;
+  border:2px solid var(--border);
+  border-radius:9px;
+  background:white;
 }
 
-.thumb.active { border-color: #91aecb; }
+.thumb.active { border-color:var(--accent); }
 
-.product-info { padding: 25px; }
-
-.product-name {
-  font-size: 23px;
-  line-height: 1.4;
-  margin: 12px 0 8px;
-  letter-spacing: -.6px;
+.summary {
+  background:var(--surface);
+  padding:17px;
+  border:1px solid var(--border);
+  border-radius:15px;
+  margin-top:12px;
+  box-shadow:var(--shadow);
 }
 
-.original-name {
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.6;
-  word-break: break-word;
+.product-title {
+  font-size:18px;
+  line-height:1.45;
+  margin:0 0 6px;
+  font-weight:750;
 }
 
-.price-box {
-  margin-top: 25px;
-  padding: 19px;
-  border-radius: 13px;
-  background: linear-gradient(120deg, #263c54, #1b2c40);
-  border: 1px solid rgba(145,174,203,.2);
+.original-title {
+  color:var(--muted);
+  font-size:11px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
 }
 
-.price-label {
-  color: #a9bacb;
-  font-size: 10px;
-  letter-spacing: 1.4px;
+.price-row {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-top:15px;
 }
 
 .price {
-  font-size: 32px;
-  font-weight: 800;
-  margin: 7px 0;
-  letter-spacing: -1px;
+  color:var(--accent2);
+  font-size:27px;
+  font-weight:850;
+  letter-spacing:-.7px;
 }
 
-.price-sub {
-  color: #91a2b6;
-  font-size: 11px;
+.price-detail {
+  color:var(--muted);
+  font-size:10px;
+  text-align:right;
+  line-height:1.6;
 }
 
-.source-note {
-  color: #b6c5d3;
-  font-size: 10px;
-  margin-top: 12px;
-  line-height: 1.6;
+.price-note {
+  font-size:10px;
+  color:var(--muted);
+  margin-top:8px;
 }
 
-.section {
-  margin-top: 22px;
-  padding: 22px;
+.tabs {
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr auto;
+  gap:5px;
+  margin-top:14px;
+  padding:5px;
+  border-radius:13px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  position:sticky;
+  top:72px;
+  z-index:10;
 }
 
-.section-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 17px;
-  gap: 10px;
+.tab {
+  min-width:0;
+  padding:11px 4px;
+  border:0;
+  border-radius:9px;
+  background:transparent;
+  color:var(--muted);
+  font-size:11px;
+  font-weight:650;
+  white-space:nowrap;
 }
 
-.section-title {
-  font-size: 14px;
-  font-weight: 700;
+.tab.active {
+  background:var(--surface2);
+  color:var(--accent2);
 }
 
-.section-subtitle {
-  color: var(--muted);
-  font-size: 10px;
-  margin-top: 5px;
+.tab.external {
+  background:var(--accent);
+  color:white;
+  padding:11px 10px;
+  text-decoration:none;
+  display:flex;
+  align-items:center;
+  justify-content:center;
 }
 
-.count {
-  font-size: 10px;
-  color: #b6c9dc;
-  border: 1px solid var(--line);
-  padding: 6px 9px;
-  border-radius: 30px;
-  white-space: nowrap;
+.tab-content {
+  margin-top:12px;
+  min-height:170px;
+  animation:appear .22s ease;
+}
+
+.tab-panel {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:15px;
+  padding:16px;
+  box-shadow:var(--shadow);
+}
+
+.tab-heading {
+  font-size:14px;
+  font-weight:750;
+  margin-bottom:5px;
+}
+
+.tab-sub {
+  font-size:10px;
+  color:var(--muted);
+  margin-bottom:14px;
 }
 
 .sku-search {
-  width: 100%;
-  padding: 12px 14px;
-  background: #111e2e;
-  border: 1px solid var(--line);
-  outline: 0;
-  border-radius: 10px;
-  color: white;
-  font-size: 12px;
-  margin-bottom: 13px;
+  width:100%;
+  background:var(--bg);
+  border:1px solid var(--border);
+  color:var(--text);
+  border-radius:10px;
+  padding:12px;
+  outline:none;
+  font-size:12px;
+  margin-bottom:12px;
 }
 
-.sku-search:focus { border-color: #7899ba; }
-
 .sku-list {
-  display: grid;
-  grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 9px;
-  max-height: 390px;
-  overflow-y: auto;
-  padding-right: 3px;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  max-height:480px;
+  overflow-y:auto;
 }
 
 .sku {
-  background: rgba(255,255,255,.035);
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  padding: 13px;
-  text-align: left;
-  color: var(--text);
-  min-width: 0;
-  transition: background .25s, border .25s, transform .25s;
-  animation: fadeUp .35s both;
-}
-
-.sku:hover {
-  background: rgba(145,174,203,.1);
-  transform: translateY(-2px);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  width:100%;
+  text-align:left;
+  padding:12px;
+  background:var(--surface);
+  border:1px solid var(--border);
+  color:var(--text);
+  border-radius:11px;
+  transition:background .2s,border .2s;
 }
 
 .sku.active {
-  border-color: #91aecb;
-  background: rgba(120,153,186,.16);
-  box-shadow: inset 0 0 0 1px rgba(145,174,203,.12);
+  border-color:var(--accent);
+  background:var(--surface2);
 }
 
 .sku-name {
-  font-size: 11px;
-  line-height: 1.5;
-  min-height: 34px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.sku-price {
-  font-size: 14px;
-  font-weight: 800;
-  margin-top: 10px;
-  color: #d5e3f1;
+  font-size:12px;
+  line-height:1.5;
+  font-weight:650;
+  overflow-wrap:anywhere;
 }
 
 .sku-id {
-  font-size: 9px;
-  color: #71849a;
-  margin-top: 7px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color:var(--muted);
+  font-size:9px;
+  margin-top:5px;
+}
+
+.sku-price {
+  color:var(--accent2);
+  font-weight:800;
+  font-size:13px;
+  white-space:nowrap;
 }
 
 .selected {
-  margin-top: 15px;
-  background: #101d2c;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 15px;
-  animation: fadeUp .3s ease;
+  padding:14px;
+  margin-top:13px;
+  border-radius:11px;
+  background:var(--surface2);
+  border:1px solid var(--border);
 }
 
 .selected-label {
-  color: #91aecb;
-  font-size: 9px;
-  letter-spacing: 1.5px;
-  font-weight: 700;
+  font-size:9px;
+  letter-spacing:1px;
+  color:var(--muted);
+  font-weight:700;
 }
 
 .selected-name {
-  font-size: 13px;
-  margin-top: 9px;
-  font-weight: 600;
+  font-size:13px;
+  font-weight:700;
+  margin-top:8px;
 }
 
 .selected-price {
-  font-size: 23px;
-  font-weight: 800;
-  margin-top: 8px;
+  color:var(--accent2);
+  font-size:21px;
+  font-weight:850;
+  margin-top:6px;
 }
 
 .attributes {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 9px;
+  display:flex;
+  flex-direction:column;
 }
 
 .attribute {
-  padding: 13px;
-  background: rgba(255,255,255,.035);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  min-width: 0;
+  display:flex;
+  justify-content:space-between;
+  gap:15px;
+  padding:13px 0;
+  border-bottom:1px solid var(--border);
+  font-size:12px;
 }
 
-.attribute-name {
-  color: var(--muted);
-  font-size: 10px;
-  margin-bottom: 7px;
-}
+.attribute:last-child { border:0; }
+
+.attribute-name { color:var(--muted); }
 
 .attribute-value {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.source-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 15px;
+  font-weight:650;
+  text-align:right;
+  max-width:65%;
+  overflow-wrap:anywhere;
 }
 
 .source-item {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 12px;
-  min-width: 0;
+  padding:12px 0;
+  border-bottom:1px solid var(--border);
 }
 
+.source-item:last-child { border:0; }
+
 .source-item small {
-  display: block;
-  color: var(--muted);
-  font-size: 10px;
-  margin-bottom: 6px;
+  display:block;
+  font-size:10px;
+  color:var(--muted);
+  margin-bottom:6px;
 }
 
 .source-item strong {
-  font-size: 12px;
-  overflow-wrap: anywhere;
+  font-size:12px;
+  overflow-wrap:anywhere;
 }
 
 .notice {
-  padding: 15px 17px;
-  border: 1px solid rgba(145,174,203,.16);
-  border-radius: 12px;
-  color: #aabbd0;
-  font-size: 11px;
-  line-height: 1.7;
-  margin-top: 18px;
-  background: rgba(255,255,255,.025);
-}
-
-.original-link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  text-decoration: none;
-  background: #dce5ee;
-  color: #172536;
-  border-radius: 11px;
-  padding: 15px;
-  margin-top: 17px;
-  font-size: 12px;
-  font-weight: 800;
-  transition: .25s;
-}
-
-.original-link:hover {
-  background: white;
-  transform: translateY(-2px);
+  background:var(--surface2);
+  color:var(--muted);
+  padding:12px;
+  border-radius:10px;
+  font-size:10px;
+  line-height:1.7;
+  margin-top:13px;
 }
 
 .empty {
-  grid-column: 1/-1;
-  padding: 25px;
-  color: var(--muted);
-  text-align: center;
-  font-size: 12px;
+  color:var(--muted);
+  font-size:12px;
+  padding:25px;
+  text-align:center;
 }
 
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(9px); }
-  to { opacity: 1; transform: translateY(0); }
+footer {
+  text-align:center;
+  color:var(--muted);
+  font-size:10px;
+  padding:28px 10px;
 }
 
-@media(max-width:760px) {
-  .container { padding: 22px 13px 50px; }
-  .product-layout { grid-template-columns: 1fr; gap: 15px; }
-  .gallery { min-height: 300px; }
-  .gallery img { height: 300px; }
-  .product-name { font-size: 20px; }
-  .price { font-size: 29px; }
-  .section { padding: 17px; margin-top: 15px; }
-  .product-info { padding: 19px; }
-  .sku-list { max-height: 420px; }
+@media(min-width:600px) {
+  .container { padding-top:25px; }
+  .main-image { height:400px; }
+  .product-title { font-size:21px; }
+  .sku-list { display:grid; grid-template-columns:1fr 1fr; }
 }
 
-@media(max-width:370px) {
-  .sku-list { grid-template-columns: 1fr; }
-  .attributes { grid-template-columns: 1fr; }
+@media(max-width:360px) {
+  .tab { font-size:10px; }
+  .tab.external { padding:10px 6px; }
+  .main-image { height:270px; }
+  .price { font-size:24px; }
 }
 </style>
 </head>
@@ -497,260 +480,306 @@ header {
 <body>
 
 <header>
-  <div>
-    <div class="brand">TAO<span>LENS</span></div>
-    <div class="eyebrow">PRODUCT INTELLIGENCE</div>
+  <div class="logo">
+    WifeTao ♡
+    <small>TAOBAO TRANSLATOR</small>
   </div>
-  <div class="header-right">CN → VN &nbsp; / &nbsp; 01</div>
+  <button class="theme-btn" id="themeBtn" type="button"
+    aria-label="Đổi giao diện">☾</button>
 </header>
 
 <main class="container">
-
-  <div class="eyebrow" style="margin-bottom:12px">
-    PRODUCT ANALYZER
-  </div>
 
   <form class="search" id="searchForm">
     <input id="itemId"
       placeholder="Nhập mã sản phẩm Taobao..."
       required>
-    <button type="submit">ANALYZE ↗</button>
+    <button type="submit">Dịch sản phẩm</button>
   </form>
 
   <div id="status" class="status"></div>
 
-  <div id="product" class="hidden">
+  <div id="product" class="product hidden">
 
-    <div class="product-layout">
+    <section class="gallery">
+      <img id="mainImage" class="main-image" alt="Ảnh sản phẩm">
+      <div class="image-count" id="imageCount">01 / 01</div>
+    </section>
 
-      <section class="panel">
-        <div class="gallery">
-          <img id="mainImage" alt="Product image">
-          <div class="image-count" id="imageCount">01 / 01</div>
-        </div>
-        <div class="thumb-list" id="thumbList"></div>
+    <div class="thumbs" id="thumbs"></div>
 
-        <div class="product-info">
-          <div class="eyebrow">PRODUCT OVERVIEW</div>
-          <h1 class="product-name" id="title"></h1>
-          <div class="original-name" id="originalTitle"></div>
+    <section class="summary">
+      <h1 class="product-title" id="title"></h1>
+      <div class="original-title" id="originalTitle"></div>
 
-          <div class="price-box">
-            <div class="price-label">REFERENCE PRICE</div>
-            <div class="price" id="price"></div>
-            <div class="price-sub" id="originalPrice"></div>
-            <div class="source-note" id="priceNote"></div>
+      <div class="price-row">
+        <div class="price" id="price"></div>
+        <div class="price-detail" id="priceDetail"></div>
+      </div>
+
+      <div class="price-note" id="priceNote"></div>
+    </section>
+
+    <nav class="tabs" aria-label="Thông tin sản phẩm">
+      <button class="tab active" data-tab="variants">Phân loại</button>
+      <button class="tab" data-tab="details">Thông tin</button>
+      <button class="tab" data-tab="other">Khác</button>
+      <a class="tab external" id="taobaoLink"
+        target="_blank" rel="noopener noreferrer">Taobao ↗</a>
+    </nav>
+
+    <div class="tab-content">
+
+      <section class="tab-panel" id="panel-variants">
+        <div class="tab-heading">Các phân loại sản phẩm</div>
+        <div class="tab-sub" id="skuCount"></div>
+
+        <input class="sku-search" id="skuSearch"
+          placeholder="Tìm màu sắc, size, hương vị...">
+
+        <div class="sku-list" id="skuList"></div>
+
+        <div class="selected">
+          <div class="selected-label">PHÂN LOẠI ĐANG CHỌN</div>
+          <div class="selected-name" id="selectedName">
+            Chưa chọn phân loại
           </div>
+          <div class="selected-price" id="selectedPrice">—</div>
+          <div class="sku-id" id="selectedId"></div>
         </div>
       </section>
 
-      <div>
-        <section class="panel section" style="margin-top:0">
-          <div class="section-heading">
-            <div>
-              <div class="section-title">Variant Explorer</div>
-              <div class="section-subtitle">
-                Khám phá các phân loại sản phẩm
-              </div>
-            </div>
-            <div class="count" id="skuCount"></div>
-          </div>
+      <section class="tab-panel hidden" id="panel-details">
+        <div class="tab-heading">Thông tin sản phẩm</div>
+        <div class="tab-sub">Thông số được dịch từ Taobao</div>
+        <div class="attributes" id="attributes"></div>
+      </section>
 
-          <input id="skuSearch" class="sku-search"
-            placeholder="Tìm màu sắc, kích thước, hương vị...">
+      <section class="tab-panel hidden" id="panel-other">
+        <div class="tab-heading">Thông tin khác</div>
+        <div class="tab-sub">Nguồn và dữ liệu tham khảo</div>
 
-          <div class="sku-list" id="skuList"></div>
+        <div class="source-item">
+          <small>SHOP</small>
+          <strong id="shop"></strong>
+        </div>
+        <div class="source-item">
+          <small>MÃ SẢN PHẨM</small>
+          <strong id="productId"></strong>
+        </div>
+        <div class="source-item">
+          <small>TỶ GIÁ QUY ĐỔI</small>
+          <strong id="exchangeRate"></strong>
+        </div>
+        <div class="source-item">
+          <small>TIỀN TỆ</small>
+          <strong>CNY → VND</strong>
+        </div>
 
-          <div class="selected" id="selected">
-            <div class="selected-label">SELECTED VARIANT</div>
-            <div class="selected-name" id="selectedName">
-              Chọn một phân loại để xem chi tiết
-            </div>
-            <div class="selected-price" id="selectedPrice">—</div>
-            <div class="sku-id" id="selectedId"></div>
-          </div>
-        </section>
-
-        <section class="panel section">
-          <div class="section-heading">
-            <div>
-              <div class="section-title">Product Intelligence</div>
-              <div class="section-subtitle">
-                Thông tin và thuộc tính sản phẩm
-              </div>
-            </div>
-          </div>
-          <div class="attributes" id="attributes"></div>
-        </section>
-
-        <section class="panel section">
-          <div class="section-title">Original Source</div>
-          <div class="section-subtitle" style="margin-bottom:17px">
-            Thông tin nguồn sản phẩm
-          </div>
-          <div class="source-grid">
-            <div class="source-item">
-              <small>SHOP</small>
-              <strong id="shop"></strong>
-            </div>
-            <div class="source-item">
-              <small>PRODUCT ID</small>
-              <strong id="productId"></strong>
-            </div>
-            <div class="source-item">
-              <small>EXCHANGE RATE</small>
-              <strong id="exchangeRate"></strong>
-            </div>
-            <div class="source-item">
-              <small>CURRENCY</small>
-              <strong>CNY / VND</strong>
-            </div>
-          </div>
-
-          <a id="taobaoLink" class="original-link"
-             target="_blank" rel="noopener noreferrer">
-             VIEW ORIGINAL PRODUCT ↗
-          </a>
-        </section>
-      </div>
+        <div class="notice">
+          Giá và thông tin chỉ mang tính tham khảo.
+          Giá thực tế có thể thay đổi theo thời điểm,
+          chương trình khuyến mãi và tài khoản Taobao.
+          Chưa bao gồm vận chuyển và phụ phí.
+        </div>
+      </section>
 
     </div>
 
     <div class="notice">
-      TAOLENS REFERENCE DATA — Thông tin được lấy từ Taobao
-      và dịch tự động bằng AI. Giá quy đổi chỉ nhằm mục đích
-      tham khảo, có thể khác giá thực tế khi đặt hàng.
-      Chưa bao gồm vận chuyển và phụ phí. TaoLens không xác
-      nhận tình trạng tồn kho hoặc giá thanh toán cuối cùng.
+      ♡ WifeTao giúp bạn đọc và hiểu thông tin sản phẩm
+      Taobao bằng tiếng Việt. Giá quy đổi chỉ để tham khảo,
+      không phải giá thanh toán cuối cùng.
     </div>
 
   </div>
+
+  <footer>WifeTao ♡ Made for easier Taobao shopping</footer>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
 
 let currentProduct = null;
-let visibleSkus = [];
 let selectedSku = null;
+let allImages = [];
 
-function formatVND(value) {
-  if (value === null || value === undefined) return "Chưa có giá";
+function money(value) {
+  if (value == null) return "Chưa có giá";
 
   return new Intl.NumberFormat("vi-VN")
     .format(value) + "đ";
 }
 
-function formatCNY(value) {
-  if (value === null || value === undefined) return "—";
+/* THEME */
 
-  return "¥" + Number(value).toFixed(2);
+function applyTheme(theme) {
+  document.body.classList.toggle("dark", theme === "dark");
+
+  $("themeBtn").textContent =
+    theme === "dark" ? "☀" : "☾";
+
+  document.querySelector('meta[name="theme-color"]')
+    .content = theme === "dark" ? "#101b2a" : "#fff0f5";
+
+  try {
+    localStorage.setItem("wifetao-theme", theme);
+  } catch {}
 }
 
-function setImage(url) {
-  if (!url) return;
+let initialTheme = "pink";
 
-  const img = $("mainImage");
-  img.classList.add("changing");
+try {
+  initialTheme = localStorage.getItem("wifetao-theme") || "pink";
+} catch {}
 
-  const next = new Image();
+applyTheme(initialTheme);
 
-  next.onload = () => {
-    img.src = url;
-    img.classList.remove("changing");
-  };
+$("themeBtn").onclick = () => {
+  applyTheme(
+    document.body.classList.contains("dark") ? "pink" : "dark"
+  );
+};
 
-  next.onerror = () => img.classList.remove("changing");
-  next.src = url;
+/* TABS */
+
+function switchTab(name) {
+  document.querySelectorAll(".tab[data-tab]")
+    .forEach(button => {
+      button.classList.toggle(
+        "active",
+        button.dataset.tab === name
+      );
+    });
+
+  ["variants","details","other"].forEach(tab => {
+    const panel = $("panel-" + tab);
+    const active = tab === name;
+
+    panel.classList.toggle("hidden", !active);
+
+    if (active) {
+      panel.style.animation = "none";
+      void panel.offsetWidth;
+      panel.style.animation = "appear .25s ease";
+    }
+  });
 }
+
+document.querySelectorAll(".tab[data-tab]")
+  .forEach(button => {
+    button.onclick = () => switchTab(button.dataset.tab);
+  });
+
+/* GALLERY */
 
 function renderGallery(images) {
-  const gallery = $("thumbList");
-  gallery.replaceChildren();
+  allImages = [...new Set((images || []).filter(Boolean))];
 
-  const valid = [...new Set(
-    (images || []).filter(Boolean)
-  )];
+  $("thumbs").replaceChildren();
 
-  if (!valid.length) {
+  if (!allImages.length) {
     $("mainImage").removeAttribute("src");
-    $("imageCount").textContent = "NO IMAGE";
+    $("imageCount").textContent = "Không có ảnh";
     return;
   }
 
-  setImage(valid[0]);
-  $("imageCount").textContent = "01 / " + String(valid.length).padStart(2,"0");
+  setImage(allImages[0], 0);
 
-  valid.forEach((url,index) => {
+  allImages.forEach((url,index) => {
     const img = document.createElement("img");
 
     img.src = url;
-    img.className = "thumb" + (index === 0 ? " active" : "");
+    img.className = "thumb";
     img.loading = "lazy";
 
-    img.onclick = () => {
-      setImage(url);
+    img.onclick = () => setImage(url,index);
 
-      gallery.querySelectorAll(".thumb")
-        .forEach(el => el.classList.remove("active"));
-
-      img.classList.add("active");
-
-      $("imageCount").textContent =
-        String(index+1).padStart(2,"0") +
-        " / " + String(valid.length).padStart(2,"0");
-    };
-
-    gallery.appendChild(img);
+    $("thumbs").appendChild(img);
   });
 }
+
+function setImage(url,index = 0) {
+  if (!url) return;
+
+  $("mainImage").style.opacity = ".35";
+
+  const img = new Image();
+
+  img.onload = () => {
+    $("mainImage").src = url;
+    $("mainImage").style.opacity = "1";
+  };
+
+  img.onerror = () => {
+    $("mainImage").style.opacity = "1";
+  };
+
+  img.src = url;
+
+  $("imageCount").textContent =
+    String(index+1).padStart(2,"0") +
+    " / " + String(allImages.length).padStart(2,"0");
+
+  document.querySelectorAll(".thumb")
+    .forEach((thumb,i) => {
+      thumb.classList.toggle("active", i === index);
+    });
+}
+
+/* SKU */
 
 function renderSkus(query = "") {
   const box = $("skuList");
   box.replaceChildren();
 
   const q = query.trim().toLowerCase();
+  const variants = currentProduct.phan_loai || [];
 
-  visibleSkus = (currentProduct.phan_loai || [])
-    .filter(sku => {
-      const name = (sku.name_vi || "").toLowerCase();
-      const original = (sku.original_name || "").toLowerCase();
+  const filtered = variants.filter(sku => {
+    const name = (sku.name_vi || "").toLowerCase();
+    const original = (sku.original_name || "").toLowerCase();
 
-      return name.includes(q) || original.includes(q);
-    });
+    return name.includes(q) || original.includes(q);
+  });
 
   $("skuCount").textContent =
-    visibleSkus.length + " / " +
-    (currentProduct.phan_loai || []).length + " SKU";
+    filtered.length + " / " + variants.length +
+    " phân loại";
 
-  if (!visibleSkus.length) {
+  if (!filtered.length) {
     const empty = document.createElement("div");
     empty.className = "empty";
-    empty.textContent = "Không tìm thấy phân loại phù hợp.";
+    empty.textContent = "Không tìm thấy phân loại.";
     box.appendChild(empty);
     return;
   }
 
-  visibleSkus.forEach((sku,index) => {
+  filtered.forEach(sku => {
     const button = document.createElement("button");
+    button.type = "button";
 
     button.className = "sku" +
-      (selectedSku && selectedSku.sku_id === sku.sku_id
-        ? " active" : "");
+      (selectedSku &&
+       selectedSku.sku_id === sku.sku_id ? " active" : "");
+
+    const left = document.createElement("div");
 
     const name = document.createElement("div");
     name.className = "sku-name";
     name.textContent = sku.name_vi || sku.original_name || "Phân loại";
 
-    const price = document.createElement("div");
-    price.className = "sku-price";
-    price.textContent = formatVND(sku.price_vnd);
-
     const id = document.createElement("div");
     id.className = "sku-id";
-    id.textContent = "SKU / " + sku.sku_id;
+    id.textContent = "SKU: " + sku.sku_id;
 
-    button.append(name,price,id);
+    left.append(name,id);
+
+    const price = document.createElement("div");
+    price.className = "sku-price";
+    price.textContent = money(sku.price_vnd);
+
+    button.append(left,price);
 
     button.onclick = () => {
       selectedSku = sku;
@@ -759,23 +788,29 @@ function renderSkus(query = "") {
         sku.name_vi || sku.original_name;
 
       $("selectedPrice").textContent =
-        formatVND(sku.price_vnd);
+        money(sku.price_vnd);
 
       $("selectedId").textContent =
-        "SKU ID / " + sku.sku_id;
+        "SKU ID: " + sku.sku_id;
 
       renderSkus($("skuSearch").value);
 
       if (sku.image) {
-        setImage(sku.image);
+        const index = allImages.indexOf(sku.image);
+
+        if (index >= 0) {
+          setImage(sku.image,index);
+        } else {
+          setImage(sku.image,0);
+        }
       }
     };
-
-    button.style.animationDelay = Math.min(index * 15,180) + "ms";
 
     box.appendChild(button);
   });
 }
+
+/* ATTRIBUTES */
 
 function renderAttributes() {
   const box = $("attributes");
@@ -787,21 +822,30 @@ function renderAttributes() {
 
     if (!name || !value || name === "口味") return;
 
-    const card = document.createElement("div");
-    card.className = "attribute";
+    const row = document.createElement("div");
+    row.className = "attribute";
 
-    const label = document.createElement("div");
+    const label = document.createElement("span");
     label.className = "attribute-name";
     label.textContent = name;
 
-    const content = document.createElement("div");
+    const content = document.createElement("span");
     content.className = "attribute-value";
     content.textContent = value;
 
-    card.append(label,content);
-    box.appendChild(card);
+    row.append(label,content);
+    box.appendChild(row);
   });
+
+  if (!box.children.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "Chưa có thông tin thuộc tính.";
+    box.appendChild(empty);
+  }
 }
+
+/* PRODUCT */
 
 function renderProduct(result) {
   currentProduct = result.data;
@@ -815,16 +859,15 @@ function renderProduct(result) {
   $("originalTitle").textContent =
     currentProduct.ten_goc || "";
 
-  $("price").textContent =
-    formatVND(currentProduct.gia_vnd);
+  $("price").textContent = money(currentProduct.gia_vnd);
 
-  $("originalPrice").textContent =
-    "Giá gốc tham khảo: " +
-    formatCNY(currentProduct.gia_goc_te);
+  $("priceDetail").textContent =
+    "Giá gốc: ¥" + (currentProduct.gia_goc_te ?? "—") +
+    "<br>Chưa gồm vận chuyển";
 
   $("priceNote").textContent =
     result.price_verified === false
-      ? "Giá chưa được xác minh · Chỉ tham khảo"
+      ? "Giá tham khảo · Chưa xác minh giá thanh toán"
       : "Giá tham khảo từ dữ liệu Taobao";
 
   $("shop").textContent =
@@ -840,33 +883,32 @@ function renderProduct(result) {
   $("taobaoLink").href = result.original_url;
 
   renderGallery(result.images || []);
+  renderSkus();
+  renderAttributes();
 
-  $("selectedName").textContent =
-    "Chọn một phân loại để xem chi tiết";
-
+  $("selectedName").textContent = "Chưa chọn phân loại";
   $("selectedPrice").textContent = "—";
   $("selectedId").textContent = "";
 
   $("skuSearch").value = "";
 
-  renderSkus();
-  renderAttributes();
+  switchTab("variants");
 }
 
-$("searchForm").addEventListener("submit", async event => {
+/* API */
+
+$("searchForm").onsubmit = async event => {
   event.preventDefault();
 
   const itemId = $("itemId").value.trim();
 
   if (!/^\d+$/.test(itemId)) {
-    $("status").textContent =
-      "Vui lòng nhập mã sản phẩm dạng số.";
+    $("status").textContent = "Vui lòng nhập mã sản phẩm hợp lệ.";
     return;
   }
 
   $("product").classList.add("hidden");
-  $("status").textContent =
-    "Đang phân tích dữ liệu sản phẩm...";
+  $("status").textContent = "Đang lấy thông tin sản phẩm...";
 
   try {
     const response = await fetch(
@@ -877,7 +919,7 @@ $("searchForm").addEventListener("submit", async event => {
 
     if (!response.ok || !result.success) {
       throw new Error(
-        result.detail || result.error || "Không thể tải sản phẩm."
+        result.detail || result.error || "Không thể lấy sản phẩm."
       );
     }
 
@@ -893,11 +935,13 @@ $("searchForm").addEventListener("submit", async event => {
   } catch(error) {
     $("status").textContent = error.message;
   }
-});
+};
 
-$("skuSearch").addEventListener("input", event => {
+$("skuSearch").oninput = event => {
   renderSkus(event.target.value);
-});
+};
+
+/* OPEN FROM URL */
 
 const params = new URLSearchParams(location.search);
 const initialId = params.get("item_id");
