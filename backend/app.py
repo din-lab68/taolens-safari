@@ -8,7 +8,7 @@ import httpx
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, HTMLResponse
 from pydantic import BaseModel, Field
 import json
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
@@ -911,3 +911,12 @@ async def get_translated_product(item_id: str):
             )
         }
     }
+from pathlib import Path
+from fastapi.responses import FileResponse
+
+@app.get("/", response_class=HTMLResponse)
+async def homepage():
+    return FileResponse(
+        Path(__file__).parent / "templates" / "index.html",
+        media_type="text/html"
+    )

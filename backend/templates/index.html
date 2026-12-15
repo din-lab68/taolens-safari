@@ -1,0 +1,462 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f8f7f4">
+<title>TaoLens - Taobao Translator</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #f6f5f2;
+  color: #292929;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+header {
+  background: #fff;
+  padding: 17px 20px;
+  border-bottom: 1px solid #eee;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.logo {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.logo span { color: #bd744b; }
+
+.container {
+  max-width: 650px;
+  margin: auto;
+  padding: 20px 15px 50px;
+}
+
+.search {
+  display: flex;
+  gap: 8px;
+  background: white;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid #eee;
+}
+
+input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  font-size: 14px;
+}
+
+button {
+  border: 0;
+  cursor: pointer;
+  border-radius: 10px;
+  padding: 12px 16px;
+  background: #bd744b;
+  color: white;
+  font-weight: 700;
+}
+
+.card {
+  background: white;
+  border-radius: 17px;
+  margin-top: 16px;
+  padding: 17px;
+  border: 1px solid #eee;
+}
+
+#gallery {
+  display: flex;
+  overflow-x: auto;
+  gap: 10px;
+  margin: -17px -17px 15px;
+}
+
+#gallery img {
+  width: 100%;
+  min-width: 100%;
+  height: 330px;
+  object-fit: contain;
+  background: white;
+}
+
+.price {
+  color: #bd6245;
+  font-size: 28px;
+  font-weight: 800;
+  margin: 12px 0;
+}
+
+.muted {
+  color: #888;
+  font-size: 12px;
+}
+
+.section-title {
+  font-size: 15px;
+  font-weight: 750;
+  margin-bottom: 13px;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.filter {
+  background: white;
+  color: #555;
+  border: 1px solid #ddd;
+  padding: 9px 13px;
+  font-size: 12px;
+}
+
+.filter.active {
+  background: #f9eee8;
+  color: #a75c3d;
+  border-color: #bd744b;
+}
+
+.sku {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 10px;
+  border: 1px solid #eee;
+  border-radius: 11px;
+  margin-top: 8px;
+  cursor: pointer;
+}
+
+.sku.active {
+  border: 1.5px solid #bd744b;
+  background: #fff8f4;
+}
+
+.sku-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sku-price {
+  font-size: 14px;
+  font-weight: 750;
+  color: #bd6245;
+  white-space: nowrap;
+}
+
+.attribute {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 11px 0;
+  border-bottom: 1px solid #f0f0f0;
+  font-size: 13px;
+}
+
+.attribute span:first-child { color: #888; }
+.attribute span:last-child {
+  text-align: right;
+  font-weight: 550;
+}
+
+.notice {
+  background: #fff7e9;
+  color: #8a6839;
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 14px;
+}
+
+.loading, .error {
+  text-align: center;
+  padding: 35px 10px;
+  color: #888;
+}
+
+a {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  padding: 15px;
+  border-radius: 12px;
+  background: #292929;
+  color: white;
+  font-weight: 700;
+  margin-top: 15px;
+}
+
+.hidden { display: none; }
+
+@media(max-width: 400px) {
+  #gallery img { height: 270px; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">TAO<span>LENS</span></div>
+  <div class="muted">Taobao · Tiếng Việt</div>
+</header>
+
+<main class="container">
+
+  <form class="search" id="searchForm">
+    <input id="itemId"
+      placeholder="Nhập mã sản phẩm Taobao..."
+      required>
+    <button type="submit">Dịch</button>
+  </form>
+
+  <div id="status"></div>
+
+  <div id="product" class="hidden">
+
+    <section class="card">
+      <div id="gallery"></div>
+
+      <div class="muted">TÊN SẢN PHẨM</div>
+      <h2 id="title"></h2>
+      <div id="originalTitle" class="muted"></div>
+
+      <div class="price" id="price"></div>
+      <div class="muted" id="originalPrice"></div>
+    </section>
+
+    <section class="card">
+      <div class="section-title">
+        Chọn phân loại sản phẩm
+      </div>
+
+      <div class="filters" id="packageFilters"></div>
+
+      <div id="skuList"></div>
+
+      <div id="selectedInfo" class="notice">
+        Chọn phân loại để xem giá tham khảo.
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-title">Thông tin sản phẩm</div>
+      <div id="attributes"></div>
+    </section>
+
+    <div class="notice">
+      Giá chỉ mang tính tham khảo, được quy đổi
+      theo tỷ giá cấu hình. Giá Taobao có thể thay đổi
+      theo thời điểm, chương trình khuyến mãi và tài khoản.
+      Chưa bao gồm phí vận chuyển và phụ phí.
+    </div>
+
+    <a id="taobaoLink" target="_blank"
+       rel="noopener noreferrer">
+       Mở sản phẩm trên Taobao ↗
+    </a>
+
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let productData = null;
+let selectedPackage = "all";
+let selectedSku = null;
+
+function money(value) {
+  if (value == null) return "Chưa có giá";
+
+  return new Intl.NumberFormat("vi-VN")
+    .format(value) + "đ";
+}
+
+function createButton(label, value, active) {
+  const button = document.createElement("button");
+  button.className = "filter" + (active ? " active" : "");
+  button.textContent = label;
+
+  button.onclick = () => {
+    selectedPackage = value;
+    selectedSku = null;
+    renderSkus();
+  };
+
+  return button;
+}
+
+function renderPackages() {
+  const packages = [
+    ["Tất cả", "all"],
+    ["3 ly", "3"],
+    ["6 ly", "6"],
+    ["12 ly", "12"]
+  ];
+
+  $("packageFilters").replaceChildren();
+
+  packages.forEach(([label, value]) => {
+    $("packageFilters").appendChild(
+      createButton(label, value, selectedPackage === value)
+    );
+  });
+}
+
+function renderSkus() {
+  const list = $("skuList");
+  list.replaceChildren();
+
+  renderPackages();
+
+  const variants = productData.phan_loai || [];
+
+  const filtered = variants.filter(sku => {
+    if (selectedPackage === "all") return true;
+
+    return sku.name_vi.startsWith(
+      "[" + selectedPackage + " ly]"
+    );
+  });
+
+  filtered.forEach(sku => {
+    const row = document.createElement("div");
+
+    row.className = "sku" +
+      (selectedSku === sku.sku_id ? " active" : "");
+
+    const name = document.createElement("div");
+    name.className = "sku-name";
+    name.textContent = sku.name_vi;
+
+    const price = document.createElement("div");
+    price.className = "sku-price";
+    price.textContent = money(sku.price_vnd);
+
+    row.append(name, price);
+
+    row.onclick = () => {
+      selectedSku = sku.sku_id;
+      renderSkus();
+
+      $("selectedInfo").textContent =
+        "Đã chọn: " + sku.name_vi +
+        " | Giá tham khảo: " + money(sku.price_vnd) +
+        " | SKU: " + sku.sku_id;
+    };
+
+    list.appendChild(row);
+  });
+}
+
+function renderAttributes() {
+  const box = $("attributes");
+  box.replaceChildren();
+
+  (productData.thuoc_tinh || [])
+    .filter(a => a.name !== "Hương vị")
+    .forEach(a => {
+      const row = document.createElement("div");
+      row.className = "attribute";
+
+      const name = document.createElement("span");
+      name.textContent = a.name_vi;
+
+      const value = document.createElement("span");
+      value.textContent = a.value_vi;
+
+      row.append(name, value);
+      box.appendChild(row);
+    });
+}
+
+function renderProduct(result) {
+  productData = result.data;
+  selectedPackage = "all";
+  selectedSku = null;
+
+  $("product").classList.remove("hidden");
+
+  $("title").textContent = productData.ten_san_pham;
+  $("originalTitle").textContent = productData.ten_goc;
+
+  $("price").textContent = money(productData.gia_vnd);
+  $("originalPrice").textContent =
+    "Giá gốc tham khảo: ¥" + productData.gia_goc_te;
+
+  $("gallery").replaceChildren();
+
+  (result.images || []).forEach(url => {
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = productData.ten_san_pham;
+    img.loading = "lazy";
+    $("gallery").appendChild(img);
+  });
+
+  $("taobaoLink").href = result.original_url;
+
+  renderSkus();
+  renderAttributes();
+
+  $("selectedInfo").textContent =
+    "Chọn phân loại để xem giá tham khảo.";
+}
+
+$("searchForm").onsubmit = async event => {
+  event.preventDefault();
+
+  const itemId = $("itemId").value.trim();
+
+  $("product").classList.add("hidden");
+  $("status").className = "loading";
+  $("status").textContent = "Đang lấy dữ liệu và dịch sản phẩm...";
+
+  try {
+    const response = await fetch(
+      "/api/product?item_id=" + encodeURIComponent(itemId)
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.detail || "Không thể lấy sản phẩm.");
+    }
+
+    renderProduct(result);
+    $("status").textContent = "";
+
+  } catch (error) {
+    $("status").className = "error";
+    $("status").textContent = error.message;
+  }
+};
+
+// Cho phép mở trực tiếp bằng ?item_id=
+const params = new URLSearchParams(location.search);
+const initialId = params.get("item_id");
+
+if (initialId) {
+  $("itemId").value = initialId;
+  $("searchForm").requestSubmit();
+}
+</script>
+
+</body>
+</html>
