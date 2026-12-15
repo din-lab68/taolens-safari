@@ -8,9 +8,11 @@ import httpx
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, HTMLResponse
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 import json
+from collections import OrderedDict
+from copy import deepcopy
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 logger = logging.getLogger("uvicorn.error")
 
@@ -317,294 +319,101 @@ async def gemini_test():
 
 
 # ==========================================
-# TAOBAO PUBLIC PAGE FETCHER - NO PAID API
+# TAOBAO PRODUCT API - RAPIDAPI
 # ==========================================
 
-import re
-from html import unescape
-from html.parser import HTMLParser
+RAPIDAPI_HOST = os.getenv(
+    "RAPIDAPI_HOST",
+    "taobao-product-data-api.p.rapidapi.com"
+)
 
 
-class _MetaParser(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.meta = {}
-        self.title_parts = []
-        self.in_title = False
+@app.get("/api/product-test")
+async def product_test(item_id: str):
+    api_key = os.getenv("RAPIDAPI_KEY")
 
-    def handle_starttag(self, tag, attrs):
-        attrs = dict(attrs)
-        if tag.lower() == "meta":
-            key = attrs.get("property") or attrs.get("name")
-            value = attrs.get("content")
-            if key and value:
-                self.meta[key.lower()] = value
-        elif tag.lower() == "title":
-            self.in_title = True
-
-    def handle_endtag(self, tag):
-        if tag.lower() == "title":
-            self.in_title = False
-
-    def handle_data(self, data):
-        if self.in_title and data.strip():
-            self.title_parts.append(data.strip())
-
-
-def _clean_text(value):
-    if not value:
-        return ""
-    value = unescape(str(value))
-    return re.sub(r"\s+", " ", value).strip()
-
-
-def _first_json_value(patterns, html):
-    for pattern in patterns:
-        match = re.search(pattern, html, flags=re.I | re.S)
-        if match:
-            value = _clean_text(match.group(1))
-            if value:
-                return value
-    return ""
-
-
-async def fetch_public_taobao_product(item_id: str) -> dict:
-    """Fetch only data exposed by a public Taobao/Tmall product page.
-
-    No RapidAPI, credentials, CAPTCHA bypass, or private endpoints are used.
-    Taobao may return a login/interstitial shell; in that case we report that
-    public product data is unavailable instead of fabricating fields.
-    """
-    urls = [
-        f"https://item.taobao.com/item.htm?id={item_id}",
-        f"https://detail.tmall.com/item.htm?id={item_id}",
-        f"https://m.intl.taobao.com/detail/detail.html?id={item_id}",
-    ]
-    headers = {
-        "User-Agent": (
-            "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) "
-            "AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 "
-            "Mobile/15E148 Safari/604.1"
-        ),
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
-    }
-    last_status = None
-    last_reason = "页面 không công khai dữ liệu sản phẩm"
-
-    async with httpx.AsyncClient(timeout=25, follow_redirects=True, headers=headers) as client:
-        for url in urls:
-            try:
-                response = await client.get(url)
-                last_status = response.status_code
-                if not response.is_success:
-                    last_reason = f"Taobao trả HTTP {response.status_code}"
-                    continue
-
-                html = response.text or ""
-                lower = html.lower()
-                if any(marker in lower for marker in ("captcha", "验证", "安全验证", "请登录")):
-                    last_reason = "Taobao yêu cầu xác minh hoặc đăng nhập để xem sản phẩm"
-                    continue
-
-                parser = _MetaParser()
-                try:
-                    parser.feed(html)
-                except Exception:
-                    pass
-
-                title = (
-                    parser.meta.get("og:title")
-                    or parser.meta.get("twitter:title")
-                    or " ".join(parser.title_parts)
-                )
-                image = (
-                    parser.meta.get("og:image")
-                    or parser.meta.get("twitter:image")
-                    or parser.meta.get("og:image:url")
-                )
-
-                # Read JSON-LD and page bootstrap JSON only when embedded in the public HTML.
-                embedded_objects = []
-                for match in re.finditer(
-                    r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>',
-                    html, flags=re.I | re.S
-                ):
-                    try:
-                        embedded_objects.append(json.loads(unescape(match.group(1))))
-                    except Exception:
-                        pass
-
-                def walk(obj):
-                    if isinstance(obj, dict):
-                        yield obj
-                        for value in obj.values():
-                            yield from walk(value)
-                    elif isinstance(obj, list):
-                        for value in obj:
-                            yield from walk(value)
-
-                for obj in embedded_objects:
-                    for node in walk(obj):
-                        if not title:
-                            title = _clean_text(node.get("name") or node.get("title"))
-                        if not image:
-                            candidate = node.get("image")
-                            if isinstance(candidate, list):
-                                candidate = candidate[0] if candidate else None
-                            if isinstance(candidate, dict):
-                                candidate = candidate.get("url")
-                            image = candidate or image
-
-                # Public pages sometimes embed these values in serialized state.
-                if not title:
-                    title = _first_json_value([
-                        r'"(?:title|itemTitle|raw_title)"\s*:\s*"([^"\\]*(?:\\.[^"\\]*)*)"',
-                        r'<title[^>]*>(.*?)</title>'
-                    ], html)
-                if not image:
-                    image = _first_json_value([
-                        r'"(?:pic_url|picUrl|mainImage|image)"\s*:\s*"(https?:[^"\\]+)"',
-                        r'"og:image"\s*:\s*"(https?:[^"\\]+)"'
-                    ], html)
-
-                # Only parse price when it appears in explicit public metadata.
-                price_text = (
-                    parser.meta.get("product:price:amount")
-                    or parser.meta.get("og:price:amount")
-                    or _first_json_value([
-                        r'"(?:price|priceText|view_price)"\s*:\s*"?([0-9]+(?:\.[0-9]{1,2})?)'
-                    ], html)
-                )
-                price = parse_cny(price_text) if price_text else None
-
-                if title or image or price is not None:
-                    return {
-                        "title": _clean_text(title),
-                        "images": [image] if image else [],
-                        "image": image or None,
-                        "base_price": price,
-                        "variants": [],
-                        "attributes": [],
-                        "shop": "",
-                        "price_verified": False,
-                        "source_url": str(response.url),
-                    }
-
-                last_reason = "Taobao chỉ trả về trang khung, không có dữ liệu sản phẩm công khai"
-            except httpx.RequestError as exc:
-                last_reason = f"Không kết nối được Taobao ({type(exc).__name__})"
-
-    raise HTTPException(
-        status_code=503,
-        detail={
-            "message": last_reason,
-            "hint": "Sản phẩm này hiện không cung cấp đủ dữ liệu công khai để WifeTao đọc. Không có API trả phí dự phòng.",
-            "http_status": last_status,
-        }
-    )
-
-
-
-# RapidAPI Taobao DataHub configuration. Keep credentials in Render environment variables.
-TAOBAO_DATAHUB_HOST = os.getenv("TAOBAO_DATAHUB_HOST", "taobao-datahub.p.rapidapi.com")
-TAOBAO_DATAHUB_API_KEY = os.getenv("TAOBAO_DATAHUB_API_KEY", "").strip()
-# Optional opaque token supplied by DataHub for endpoints/accounts that require it.
-# This token may be product-specific; do not assume one token works for every item.
-TAOBAO_DATAHUB_ITEM_ID_STR = os.getenv("TAOBAO_DATAHUB_ITEM_ID_STR", "").strip()
-
-
-async def fetch_datahub_product(item_id: str, item_id_str: str = "") -> dict:
-    """Fetch Taobao item details from RapidAPI Taobao DataHub.
-
-    The API key is read only from the server environment. Some DataHub
-    requests may require an opaque itemIdStr token. It can be supplied per
-    request or through TAOBAO_DATAHUB_ITEM_ID_STR in Render. The token may be
-    product-specific; a single environment value is suitable only for testing
-    the matching item unless the provider confirms it is reusable.
-    """
-    if not TAOBAO_DATAHUB_API_KEY:
+    if not api_key:
         raise HTTPException(
-            status_code=503,
-            detail="Thiếu cấu hình TAOBAO_DATAHUB_API_KEY trên Render"
+            status_code=500,
+            detail="RAPIDAPI_KEY chưa được cấu hình trên Render"
         )
 
-    url = f"https://{TAOBAO_DATAHUB_HOST}/item_detail"
+    if not item_id.isdigit():
+        raise HTTPException(
+            status_code=400,
+            detail="item_id phải là mã sản phẩm dạng số"
+        )
+
+    url = f"https://{RAPIDAPI_HOST}/item"
+
     headers = {
-        "x-rapidapi-key": TAOBAO_DATAHUB_API_KEY,
-        "x-rapidapi-host": TAOBAO_DATAHUB_HOST,
+        "x-rapidapi-key": api_key,
+        "x-rapidapi-host": RAPIDAPI_HOST
+    }
+
+    params = {
+        "item_id": item_id,
+        "extra": 0
     }
 
     try:
-        params = {"itemId": item_id}
-        token = (item_id_str or TAOBAO_DATAHUB_ITEM_ID_STR).strip()
-        if token:
-            params["itemIdStr"] = token
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.get(
+                url,
+                headers=headers,
+                params=params
+            )
 
-        async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
-            response = await client.get(url, params=params, headers=headers)
+        if response.status_code == 429:
+            raise HTTPException(
+                status_code=429,
+                detail="RapidAPI đang giới hạn lượt gọi"
+            )
 
         if response.status_code in (401, 403):
-            logger.error("Taobao DataHub authentication failed: HTTP %s", response.status_code)
-            raise HTTPException(status_code=502, detail="Taobao DataHub từ chối xác thực. Kiểm tra RapidAPI key và subscription.")
-        if response.status_code == 429:
-            raise HTTPException(status_code=429, detail="Taobao DataHub đã hết quota hoặc đang giới hạn lượt gọi.")
-        if response.status_code >= 500:
-            logger.error("Taobao DataHub server error: HTTP %s", response.status_code)
-            raise HTTPException(status_code=502, detail="Taobao DataHub đang gặp lỗi máy chủ.")
+            raise HTTPException(
+                status_code=response.status_code,
+                detail="RapidAPI Key hoặc quyền truy cập không hợp lệ"
+            )
+
         if not response.is_success:
-            logger.error("Taobao DataHub returned HTTP %s", response.status_code)
-            raise HTTPException(status_code=502, detail=f"Taobao DataHub trả HTTP {response.status_code}.")
-
-        try:
-            payload = response.json()
-        except ValueError:
-            raise HTTPException(status_code=502, detail="Taobao DataHub không trả về JSON hợp lệ.")
-
-        result = payload.get("result", payload) if isinstance(payload, dict) else {}
-        status = result.get("status", {}) if isinstance(result, dict) else {}
-        if status and str(status.get("code")) not in ("200", "0"):
             logger.error(
-                "Taobao DataHub error details: %s",
-                json.dumps(status, ensure_ascii=False)
+                "RapidAPI HTTP %s: %s",
+                response.status_code,
+                response.text[:1000]
             )
             raise HTTPException(
                 status_code=502,
-                detail={
-                    "message": "Taobao DataHub không lấy được dữ liệu sản phẩm.",
-                    "provider_status": status
-                }
+                detail=f"RapidAPI trả lỗi HTTP {response.status_code}"
             )
-        if not isinstance(result, dict) or not isinstance(result.get("item"), dict):
-            raise HTTPException(status_code=502, detail="Taobao DataHub trả dữ liệu thiếu thông tin sản phẩm.")
-        return payload
+
+        try:
+            product_data = response.json()
+        except ValueError:
+            raise HTTPException(
+                status_code=502,
+                detail="RapidAPI không trả về JSON hợp lệ"
+            )
+
+        return {
+            "success": True,
+            "provider": "RapidAPI",
+            "item_id": item_id,
+            "data": product_data
+        }
 
     except HTTPException:
         raise
-    except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail="Taobao DataHub phản hồi quá thời gian chờ.")
-    except httpx.RequestError as exc:
-        logger.error("Taobao DataHub connection error: %s", type(exc).__name__)
-        raise HTTPException(status_code=502, detail="Không thể kết nối Taobao DataHub.")
 
-@app.get("/api/product-test")
-async def product_test(item_id: str, item_id_str: str = ""):
-    if not item_id.isdigit():
-        raise HTTPException(status_code=400, detail="item_id phải là mã sản phẩm dạng số")
-    raw = await fetch_datahub_product(item_id, item_id_str)
-    normalized = normalize_product_payload(raw)
-    return {
-        "success": True,
-        "provider": "Taobao DataHub",
-        "item_id": item_id,
-        "title": normalized["title"],
-        "image": normalized["image"],
-        "image_count": len(normalized["images"]),
-        "variant_count": len(normalized["variants"]),
-        "attribute_count": len(normalized["attributes"]),
-        "price_cny": float(normalized["base_price"]) if normalized["base_price"] is not None else None,
-        "shop": normalized["shop"],
-    }
+    except httpx.RequestError as exc:
+        logger.error(
+            "RapidAPI connection error: %s",
+            type(exc).__name__
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Không thể kết nối RapidAPI"
+        )
 
 # ==========================================
 # TAOLENS - TAOBAO + GEMINI PRODUCT TRANSLATOR
@@ -806,276 +615,67 @@ CẤU TRÚC JSON TRẢ VỀ:
         )
 
 
+
 # ==========================================
-# PROVIDER-INDEPENDENT PRODUCT NORMALIZER
+# TEMPORARY IN-MEMORY PRODUCT CACHE
 # ==========================================
 
-def normalize_product_payload(raw: dict) -> dict:
-    """Convert a Taobao-like provider response into TaoLens internal schema.
-
-    This function does not make network requests and does not depend on RapidAPI.
-    A future public/official provider can be mapped here without changing the UI.
-    """
-    if not isinstance(raw, dict):
-        raise ValueError("Product payload must be a JSON object")
-
-    # Taobao DataHub response: {result: {item, seller, status, ...}}.
-    result = raw.get("result") if isinstance(raw.get("result"), dict) else raw
-    datahub_item = result.get("item") if isinstance(result, dict) else None
-    if isinstance(datahub_item, dict):
-        sku_data = datahub_item.get("sku") or {}
-        sku_default = sku_data.get("def") or {}
-        sku_rows = sku_data.get("base") or []
-        sku_props = sku_data.get("props") or []
-        seller_data = result.get("seller") or {}
-
-        def clean_image_url(value):
-            value = str(value or "").strip()
-            if value.startswith("//"):
-                return "https:" + value
-            if value.startswith("http://"):
-                return "https://" + value[7:]
-            return value
-
-        images = [clean_image_url(url) for url in (datahub_item.get("images") or []) if url]
-        if not images and datahub_item.get("image"):
-            images = [clean_image_url(datahub_item.get("image"))]
-
-        # The default promotional price may be a range such as "99-169".
-        # Existing UI expects one numeric amount, so expose the lower bound as
-        # the starting price; individual SKU prices are retained separately.
-        def parse_price_or_range(value):
-            if value is None or value == "":
-                return None
-            text_value = str(value).replace(",", "").strip()
-            match = re.search(r"\d+(?:\.\d+)?", text_value)
-            return parse_cny(match.group(0)) if match else None
-
-        base_price = parse_price_or_range(sku_default.get("promotionPrice"))
-        if base_price is None:
-            base_price = parse_price_or_range(sku_default.get("price"))
-
-        value_lookup = {}
-        for prop in sku_props:
-            pid = str(prop.get("pid", ""))
-            for value in prop.get("values", []) or []:
-                vid = str(value.get("vid", ""))
-                value_lookup[f"{pid}:{vid}"] = value.get("name", "")
-
-        variants = []
-        for sku in sku_rows:
-            prop_path = str(sku.get("propPath", ""))
-            names = [value_lookup[pair] for pair in prop_path.split(";") if value_lookup.get(pair)]
-            original_name = " / ".join(str(name) for name in names if name)
-            if not original_name:
-                continue
-            sku_price = parse_price_or_range(sku.get("promotionPrice"))
-            if sku_price is None:
-                sku_price = parse_price_or_range(sku.get("price"))
-            if sku_price is None:
-                sku_price = base_price
-            try:
-                quantity = int(sku.get("quantity")) if sku.get("quantity") is not None else None
-            except (ValueError, TypeError):
-                quantity = None
-            variants.append({
-                "sku_id": str(sku.get("skuId", "")),
-                "prop_path": prop_path,
-                "original_name": original_name,
-                "name_vi": original_name,
-                "price_cny": float(sku_price) if sku_price is not None else None,
-                "price_vnd": format_vnd(sku_price),
-                "stock": quantity,
-                "stock_status": "unknown" if quantity is None else "in_stock" if quantity > 0 else "out_of_stock",
-                "image": None,
-            })
-
-        attributes = []
-        for index, attr in enumerate((datahub_item.get("properties") or {}).get("list", []) or []):
-            name = str(attr.get("name") or "").strip()
-            value = str(attr.get("value") or "").strip()
-            if name:
-                attributes.append({
-                    "attribute_id": str(index),
-                    "name": name,
-                    "value": value,
-                    "name_vi": name,
-                    "value_vi": value,
-                })
-
-        return {
-            "title": datahub_item.get("title") or "",
-            "images": images,
-            "image": images[0] if images else None,
-            "base_price": base_price,
-            "variants": variants,
-            "attributes": attributes,
-            "shop": seller_data.get("storeTitle") or seller_data.get("sellerTitle") or "",
-            "price_verified": base_price is not None or any(v.get("price_cny") is not None for v in variants),
-        }
-
-    # The public-page fetcher already returns this internal normalized shape.
-    if "base_price" in raw and "title" in raw:
-        return {
-            "title": raw.get("title") or "",
-            "images": raw.get("images") or [],
-            "image": raw.get("image"),
-            "base_price": raw.get("base_price"),
-            "variants": raw.get("variants") or [],
-            "attributes": raw.get("attributes") or [],
-            "shop": raw.get("shop") or "",
-            "price_verified": bool(raw.get("price_verified", False)),
-        }
-
-    # Some saved/provider responses wrap the actual Taobao payload in `data`.
-    if isinstance(raw.get("data"), dict) and not raw.get("item") and not raw.get("componentsVO"):
-        raw = raw["data"]
-
-    item = raw.get("item") or {}
-    components = raw.get("componentsVO") or {}
-
-    title = (
-        item.get("title")
-        or components.get("titleVO", {}).get("title", {}).get("title")
-        or ""
-    )
-
-    images = item.get("images") or components.get("headImageVO", {}).get("images", []) or []
-    images = [str(url) for url in images if url]
-    main_image = images[0] if images else None
-
-    price_info = components.get("priceVO", {}).get("price", {}) or {}
-    base_price = parse_cny(price_info.get("priceText"))
-    if base_price is None:
-        base_price = parse_cny(price_info.get("priceMoney"), is_fen=True)
-
-    sku_base = raw.get("skuBase") or {}
-    sku_core = raw.get("skuCore") or {}
-    props = sku_base.get("props", []) or []
-    sku_list = sku_base.get("skus", []) or []
-    sku_info = sku_core.get("sku2info", {}) or {}
-
-    value_lookup = {}
-    for prop in props:
-        pid = str(prop.get("pid", ""))
-        for value in prop.get("values", []) or []:
-            vid = str(value.get("vid", ""))
-            value_lookup[f"{pid}:{vid}"] = {
-                "value": value.get("name", ""),
-                "image": value.get("image")
-            }
-
-    variants = []
-    for sku in sku_list:
-        sku_id = str(sku.get("skuId", ""))
-        prop_path = str(sku.get("propPath", ""))
-        names = []
-        variant_image = None
-        for pair in prop_path.split(";"):
-            option = value_lookup.get(pair)
-            if option:
-                if option.get("value"):
-                    names.append(str(option["value"]))
-                if not variant_image:
-                    variant_image = option.get("image")
-
-        original_name = " / ".join(names)
-        if not original_name:
-            continue
-
-        info = sku_info.get(sku_id, {}) or {}
-        sku_price_info = info.get("price", {}) or {}
-        sku_price = parse_cny(sku_price_info.get("priceText"))
-        if sku_price is None:
-            sku_price = parse_cny(sku_price_info.get("priceMoney"), is_fen=True)
-        if sku_price is None:
-            sku_price = base_price
-
-        try:
-            quantity = int(info["quantity"]) if info.get("quantity") is not None else None
-        except (ValueError, TypeError):
-            quantity = None
-
-        variants.append({
-            "sku_id": sku_id,
-            "prop_path": prop_path,
-            "original_name": original_name,
-            "name_vi": original_name,
-            "price_cny": float(sku_price) if sku_price is not None else None,
-            "price_vnd": format_vnd(sku_price),
-            "stock": quantity,
-            "stock_status": "unknown" if quantity is None else "in_stock" if quantity > 0 else "out_of_stock",
-            "image": variant_image
-        })
-
-    basic_params = (
-        raw.get("plusViewVO", {}).get("industryParamVO", {}).get("basicParamList", [])
-        or components.get("extensionInfoVO", {}).get("infos", [])
-    )
-    attributes = []
-    for index, attr in enumerate(basic_params):
-        # Support both the RapidAPI normalized shape and Taobao's extensionInfoVO shape.
-        name = attr.get("propertyName") or attr.get("title") or ""
-        value = attr.get("valueName")
-        if value is None:
-            texts = attr.get("text", [])
-            value = "、".join(str(x) for x in texts) if isinstance(texts, list) else texts
-        elif isinstance(value, list):
-            value = "、".join(str(x) for x in value)
-        if name:
-            attributes.append({
-                "attribute_id": str(index),
-                "name": str(name),
-                "value": str(value or ""),
-                "name_vi": str(name),
-                "value_vi": str(value or "")
-            })
-
-    seller = raw.get("seller") or {}
-    if not seller:
-        seller = components.get("storeCardVO") or {}
-
-    return {
-        "title": title,
-        "images": images,
-        "image": main_image,
-        "base_price": base_price,
-        "variants": variants,
-        "attributes": attributes,
-        "shop": seller.get("shopName", "")
-    }
+# Cache the complete translated response so repeated visits to the same item_id
+# do not call RapidAPI or Gemini again during the TTL window.
+PRODUCT_CACHE_TTL_SECONDS = max(
+    0, int(os.getenv("PRODUCT_CACHE_TTL_SECONDS", "21600"))  # default: 6 hours
+)
+PRODUCT_CACHE_MAX_ITEMS = max(
+    1, int(os.getenv("PRODUCT_CACHE_MAX_ITEMS", "200"))
+)
+_product_cache = OrderedDict()
+_product_cache_lock = asyncio.Lock()
+_product_request_locks = {}
 
 
-class NormalizeTestRequest(BaseModel):
-    payload: dict
+async def get_cached_product(item_id: str):
+    if PRODUCT_CACHE_TTL_SECONDS <= 0:
+        return None
+
+    now = time.monotonic()
+    async with _product_cache_lock:
+        entry = _product_cache.get(item_id)
+        if not entry:
+            return None
+        expires_at, payload = entry
+        if now >= expires_at:
+            _product_cache.pop(item_id, None)
+            return None
+        _product_cache.move_to_end(item_id)
+        return deepcopy(payload)
 
 
-@app.post("/api/normalize-test")
-async def normalize_test(request: NormalizeTestRequest):
-    """Test normalization with a saved provider JSON; no external API calls."""
-    try:
-        normalized = normalize_product_payload(request.payload)
-    except (ValueError, TypeError, AttributeError) as exc:
-        raise HTTPException(status_code=400, detail=f"JSON không đúng cấu trúc: {type(exc).__name__}")
+async def set_cached_product(item_id: str, payload: dict):
+    if PRODUCT_CACHE_TTL_SECONDS <= 0:
+        return
 
-    return {
-        "success": True,
-        "provider": "Normalizer Test",
-        "title": normalized["title"],
-        "image": normalized["image"],
-        "images": normalized["images"],
-        "price_cny": float(normalized["base_price"]) if normalized["base_price"] is not None else None,
-        "price_vnd": format_vnd(normalized["base_price"]),
-        "variant_count": len(normalized["variants"]),
-        "attribute_count": len(normalized["attributes"]),
-        "shop": normalized["shop"],
-        "variants": normalized["variants"],
-        "attributes": normalized["attributes"]
-    }
+    async with _product_cache_lock:
+        _product_cache[item_id] = (
+            time.monotonic() + PRODUCT_CACHE_TTL_SECONDS,
+            deepcopy(payload),
+        )
+        _product_cache.move_to_end(item_id)
+
+        while len(_product_cache) > PRODUCT_CACHE_MAX_ITEMS:
+            _product_cache.popitem(last=False)
+
+
+async def get_product_request_lock(item_id: str):
+    async with _product_cache_lock:
+        lock = _product_request_locks.get(item_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            _product_request_locks[item_id] = lock
+        return lock
 
 
 @app.get("/api/product")
-async def get_translated_product(item_id: str, item_id_str: str = ""):
+async def get_translated_product(item_id: str):
 
     # 1. Validate product ID
 
@@ -1085,97 +685,312 @@ async def get_translated_product(item_id: str, item_id_str: str = ""):
             detail="Mã sản phẩm không hợp lệ"
         )
 
-    # 2. Fetch product details from subscribed Taobao DataHub provider.
-    raw = await fetch_datahub_product(item_id, item_id_str)
+    cached = await get_cached_product(item_id)
+    if cached is not None:
+        logger.info("Product cache hit: %s", item_id)
+        return cached
 
-    # 3. Normalize provider payload into TaoLens internal schema
+    request_lock = await get_product_request_lock(item_id)
+    async with request_lock:
+        # Recheck after acquiring the lock to prevent duplicate calls
+        # when multiple requests for the same product arrive together.
+        cached = await get_cached_product(item_id)
+        if cached is not None:
+            logger.info("Product cache hit after waiting: %s", item_id)
+            return cached
 
-    normalized = normalize_product_payload(raw)
-    title = normalized["title"]
-    images = normalized["images"]
-    main_image = normalized["image"]
-    base_price = normalized["base_price"]
-    variants = normalized["variants"]
-    attributes = normalized["attributes"]
+        rapid_key = os.getenv("RAPIDAPI_KEY")
 
-    if not title:
-        raise HTTPException(
-            status_code=502,
-            detail="Nguồn dữ liệu không trả về tên sản phẩm"
-        )
-
-    # 6. Translate using Gemini
-
-    translated = await translate_product_with_gemini(
-        title,
-        variants,
-        attributes
-    )
-
-    # 7. Merge translations without changing SKU or prices
-
-    translated_variants = {
-        str(v.get("sku_id")): v.get("name_vi")
-        for v in translated.get("variants", [])
-    }
-
-    translated_attributes = {
-        str(a.get("attribute_id")): a
-        for a in translated.get("attributes", [])
-    }
-
-    for variant in variants:
-        variant["name_vi"] = (
-            translated_variants.get(variant["sku_id"])
-            or variant["original_name"]
-        )
-
-    for attr in attributes:
-        ai_attr = translated_attributes.get(
-            attr["attribute_id"], {}
-        )
-
-        attr["name_vi"] = (
-            ai_attr.get("name_vi") or attr["name"]
-        )
-
-        attr["value_vi"] = (
-            ai_attr.get("value_vi") or attr["value"]
-        )
-
-    # 8. Return final product
-
-    return {
-        "success": True,
-        "provider": "Taobao DataHub + TaoLens",
-        "item_id": item_id,
-        "original_url": (
-            f"https://item.taobao.com/item.htm?id={item_id}"
-        ),
-        "image": main_image,
-        "images": images,
-        "price_verified": (
-            normalized.get("price_verified", False)
-        ),
-        "currency": "CNY",
-        "exchange_rate": float(CNY_TO_VND),
-        "data": {
-            "ten_san_pham": (
-                translated.get("title_vi") or title
-            ),
-            "ten_goc": title,
-            "gia_goc_te": (
-                float(base_price)
-                if base_price is not None else None
-            ),
-            "gia_vnd": format_vnd(base_price),
-            "phan_loai": variants,
-            "thuoc_tinh": attributes,
-            "shop": (
-                normalized.get("shop", "")
+        if not rapid_key:
+            raise HTTPException(
+                status_code=500,
+                detail="Thiếu RAPIDAPI_KEY"
             )
+
+        # 2. Fetch Taobao product
+
+        rapid_url = f"https://{RAPIDAPI_HOST}/item"
+
+        try:
+            async with httpx.AsyncClient(timeout=40) as client:
+
+                rapid_response = await client.get(
+                    rapid_url,
+                    headers={
+                        "x-rapidapi-key": rapid_key,
+                        "x-rapidapi-host": RAPIDAPI_HOST
+                    },
+                    params={
+                        "item_id": item_id,
+                        "extra": 0
+                    }
+                )
+
+            if rapid_response.status_code == 429:
+                raise HTTPException(
+                    status_code=429,
+                    detail="RapidAPI đã vượt giới hạn lượt gọi"
+                )
+
+            if not rapid_response.is_success:
+                logger.error(
+                    "RapidAPI error %s: %s",
+                    rapid_response.status_code,
+                    rapid_response.text[:1000]
+                )
+                raise HTTPException(
+                    status_code=502,
+                    detail="Không lấy được dữ liệu Taobao"
+                )
+
+            raw = rapid_response.json()
+
+        except HTTPException:
+            raise
+
+        except httpx.RequestError:
+            raise HTTPException(
+                status_code=502,
+                detail="Không thể kết nối RapidAPI"
+            )
+
+        # 3. Extract product information
+
+        item = raw.get("item") or {}
+        components = raw.get("componentsVO") or {}
+
+        title = (
+            item.get("title")
+            or components.get("titleVO", {})
+                .get("title", {})
+                .get("title")
+            or ""
+        )
+
+        if not title:
+            raise HTTPException(
+                status_code=502,
+                detail="Không tìm thấy tên sản phẩm"
+            )
+
+        images = (
+            item.get("images")
+            or components.get("headImageVO", {}).get("images", [])
+        )
+
+        main_image = images[0] if images else None
+
+        price_info = (
+            components.get("priceVO", {})
+            .get("price", {})
+        )
+
+        base_price = parse_cny(
+            price_info.get("priceText")
+        )
+
+        if base_price is None:
+            base_price = parse_cny(
+                price_info.get("priceMoney"),
+                is_fen=True
+            )
+
+        # 4. Extract SKU properties
+
+        sku_base = raw.get("skuBase") or {}
+        sku_core = raw.get("skuCore") or {}
+
+        props = sku_base.get("props", [])
+        sku_list = sku_base.get("skus", [])
+
+        sku_info = sku_core.get("sku2info", {})
+
+        value_lookup = {}
+
+        for prop in props:
+            pid = str(prop.get("pid", ""))
+
+            for value in prop.get("values", []):
+                vid = str(value.get("vid", ""))
+
+                value_lookup[f"{pid}:{vid}"] = {
+                    "property": prop.get("name", ""),
+                    "value": value.get("name", ""),
+                    "image": value.get("image")
+                }
+
+        variants = []
+
+        for sku in sku_list:
+
+            sku_id = str(sku.get("skuId", ""))
+            prop_path = sku.get("propPath", "")
+
+            names = []
+            variant_image = None
+
+            for pair in prop_path.split(";"):
+                option = value_lookup.get(pair)
+
+                if option:
+                    names.append(option["value"])
+
+                    if not variant_image:
+                        variant_image = option["image"]
+
+            original_name = " / ".join(names)
+
+            if not original_name:
+                continue
+
+            info = sku_info.get(sku_id, {})
+            sku_price_info = info.get("price", {})
+
+            sku_price = parse_cny(
+                sku_price_info.get("priceText")
+            )
+
+            if sku_price is None:
+                sku_price = parse_cny(
+                    sku_price_info.get("priceMoney"),
+                    is_fen=True
+                )
+
+            if sku_price is None:
+                sku_price = base_price
+
+            try:
+                quantity = (
+                    int(info["quantity"])
+                    if info.get("quantity") is not None
+                    else None
+                )
+            except (ValueError, TypeError):
+                quantity = None
+
+            variants.append({
+                "sku_id": sku_id,
+                "prop_path": prop_path,
+                "original_name": original_name,
+                "name_vi": original_name,
+                "price_cny": (
+                    float(sku_price)
+                    if sku_price is not None else None
+                ),
+                "price_vnd": format_vnd(sku_price),
+                "stock": quantity,
+                "stock_status": (
+                    "unknown" if quantity is None
+                    else "in_stock" if quantity > 0
+                    else "out_of_stock"
+                ),
+                "image": variant_image
+            })
+
+        # 5. Extract product attributes
+
+        basic_params = (
+            raw.get("plusViewVO", {})
+            .get("industryParamVO", {})
+            .get("basicParamList", [])
+        )
+
+        attributes = []
+
+        for index, attr in enumerate(basic_params):
+
+            values = attr.get("valueName", "")
+
+            if isinstance(values, list):
+                values = "、".join(
+                    str(value) for value in values
+                )
+
+            attributes.append({
+                "attribute_id": str(index),
+                "name": attr.get("propertyName", ""),
+                "value": str(values),
+                "name_vi": attr.get("propertyName", ""),
+                "value_vi": str(values)
+            })
+
+        # 6. Translate using Gemini
+
+        translated = await translate_product_with_gemini(
+            title,
+            variants,
+            attributes
+        )
+
+        # 7. Merge translations without changing SKU or prices
+
+        translated_variants = {
+            str(v.get("sku_id")): v.get("name_vi")
+            for v in translated.get("variants", [])
         }
-    }
+
+        translated_attributes = {
+            str(a.get("attribute_id")): a
+            for a in translated.get("attributes", [])
+        }
+
+        for variant in variants:
+            variant["name_vi"] = (
+                translated_variants.get(variant["sku_id"])
+                or variant["original_name"]
+            )
+
+        for attr in attributes:
+            ai_attr = translated_attributes.get(
+                attr["attribute_id"], {}
+            )
+
+            attr["name_vi"] = (
+                ai_attr.get("name_vi") or attr["name"]
+            )
+
+            attr["value_vi"] = (
+                ai_attr.get("value_vi") or attr["value"]
+            )
+
+        # 8. Return final product
+
+        product_response = {
+            "success": True,
+            "provider": "TaoLens",
+            "item_id": item_id,
+            "original_url": (
+                f"https://item.taobao.com/item.htm?id={item_id}"
+            ),
+            "image": main_image,
+            "images": images,
+            "price_verified": (
+                raw.get("extraVO", {}).get("priceVerified", False)
+            ),
+            "currency": "CNY",
+            "exchange_rate": float(CNY_TO_VND),
+            "data": {
+                "ten_san_pham": (
+                    translated.get("title_vi") or title
+                ),
+                "ten_goc": title,
+                "gia_goc_te": (
+                    float(base_price)
+                    if base_price is not None else None
+                ),
+                "gia_vnd": format_vnd(base_price),
+                "phan_loai": variants,
+                "thuoc_tinh": attributes,
+                "shop": (
+                    raw.get("seller", {}).get("shopName", "")
+                )
+            }
+        }
+
+        await set_cached_product(item_id, product_response)
+        return product_response
+
+
 from pathlib import Path
 from fastapi.responses import FileResponse
 
