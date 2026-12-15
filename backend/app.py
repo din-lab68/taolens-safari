@@ -509,15 +509,19 @@ async def fetch_public_taobao_product(item_id: str) -> dict:
 # RapidAPI Taobao DataHub configuration. Keep credentials in Render environment variables.
 TAOBAO_DATAHUB_HOST = os.getenv("TAOBAO_DATAHUB_HOST", "taobao-datahub.p.rapidapi.com")
 TAOBAO_DATAHUB_API_KEY = os.getenv("TAOBAO_DATAHUB_API_KEY", "").strip()
+# Optional opaque token supplied by DataHub for endpoints/accounts that require it.
+# This token may be product-specific; do not assume one token works for every item.
+TAOBAO_DATAHUB_ITEM_ID_STR = os.getenv("TAOBAO_DATAHUB_ITEM_ID_STR", "").strip()
 
 
-async def fetch_datahub_product(item_id: str) -> dict:
+async def fetch_datahub_product(item_id: str, item_id_str: str = "") -> dict:
     """Fetch Taobao item details from RapidAPI Taobao DataHub.
 
-    The API key is read only from the server environment; it is never returned
-    in API responses or written to logs. The itemIdStr parameter from the
-    sample request is omitted because it is an opaque, product-specific token;
-    itemId is the stable product identifier accepted by the endpoint.
+    The API key is read only from the server environment. Some DataHub
+    requests may require an opaque itemIdStr token. It can be supplied per
+    request or through TAOBAO_DATAHUB_ITEM_ID_STR in Render. The token may be
+    product-specific; a single environment value is suitable only for testing
+    the matching item unless the provider confirms it is reusable.
     """
     if not TAOBAO_DATAHUB_API_KEY:
         raise HTTPException(
@@ -532,8 +536,13 @@ async def fetch_datahub_product(item_id: str) -> dict:
     }
 
     try:
+        params = {"itemId": item_id}
+        token = (item_id_str or TAOBAO_DATAHUB_ITEM_ID_STR).strip()
+        if token:
+            params["itemIdStr"] = token
+
         async with httpx.AsyncClient(timeout=30, follow_redirects=True) as client:
-            response = await client.get(url, params={"itemId": item_id}, headers=headers)
+            response = await client.get(url, params=params, headers=headers)
 
         if response.status_code in (401, 403):
             logger.error("Taobao DataHub authentication failed: HTTP %s", response.status_code)
@@ -579,10 +588,10 @@ async def fetch_datahub_product(item_id: str) -> dict:
         raise HTTPException(status_code=502, detail="Không thể kết nối Taobao DataHub.")
 
 @app.get("/api/product-test")
-async def product_test(item_id: str):
+async def product_test(item_id: str, item_id_str: str = ""):
     if not item_id.isdigit():
         raise HTTPException(status_code=400, detail="item_id phải là mã sản phẩm dạng số")
-    raw = await fetch_datahub_product(item_id)
+    raw = await fetch_datahub_product(item_id, item_id_str)
     normalized = normalize_product_payload(raw)
     return {
         "success": True,
@@ -1066,7 +1075,7 @@ async def normalize_test(request: NormalizeTestRequest):
 
 
 @app.get("/api/product")
-async def get_translated_product(item_id: str):
+async def get_translated_product(item_id: str, item_id_str: str = ""):
 
     # 1. Validate product ID
 
@@ -1077,7 +1086,7 @@ async def get_translated_product(item_id: str):
         )
 
     # 2. Fetch product details from subscribed Taobao DataHub provider.
-    raw = await fetch_datahub_product(item_id)
+    raw = await fetch_datahub_product(item_id, item_id_str)
 
     # 3. Normalize provider payload into TaoLens internal schema
 
