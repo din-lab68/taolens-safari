@@ -555,8 +555,17 @@ async def fetch_datahub_product(item_id: str) -> dict:
         result = payload.get("result", payload) if isinstance(payload, dict) else {}
         status = result.get("status", {}) if isinstance(result, dict) else {}
         if status and str(status.get("code")) not in ("200", "0"):
-            logger.error("Taobao DataHub provider status: %s", status.get("code"))
-            raise HTTPException(status_code=502, detail="Taobao DataHub không lấy được dữ liệu sản phẩm.")
+            logger.error(
+                "Taobao DataHub error details: %s",
+                json.dumps(status, ensure_ascii=False)
+            )
+            raise HTTPException(
+                status_code=502,
+                detail={
+                    "message": "Taobao DataHub không lấy được dữ liệu sản phẩm.",
+                    "provider_status": status
+                }
+            )
         if not isinstance(result, dict) or not isinstance(result.get("item"), dict):
             raise HTTPException(status_code=502, detail="Taobao DataHub trả dữ liệu thiếu thông tin sản phẩm.")
         return payload
