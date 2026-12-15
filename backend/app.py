@@ -313,3 +313,101 @@ async def gemini_test():
             status_code=502,
             detail="Không thể kết nối Gemini API"
         )
+
+
+# ==========================================
+# TAOBAO PRODUCT API - RAPIDAPI
+# ==========================================
+
+RAPIDAPI_HOST = os.getenv(
+    "RAPIDAPI_HOST",
+    "taobao-product-data-api.p.rapidapi.com"
+)
+
+
+@app.get("/api/product-test")
+async def product_test(item_id: str):
+    api_key = os.getenv("RAPIDAPI_KEY")
+
+    if not api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="RAPIDAPI_KEY chưa được cấu hình trên Render"
+        )
+
+    if not item_id.isdigit():
+        raise HTTPException(
+            status_code=400,
+            detail="item_id phải là mã sản phẩm dạng số"
+        )
+
+    url = f"https://{RAPIDAPI_HOST}/item"
+
+    headers = {
+        "x-rapidapi-key": api_key,
+        "x-rapidapi-host": RAPIDAPI_HOST
+    }
+
+    params = {
+        "item_id": item_id,
+        "extra": 0
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.get(
+                url,
+                headers=headers,
+                params=params
+            )
+
+        if response.status_code == 429:
+            raise HTTPException(
+                status_code=429,
+                detail="RapidAPI đang giới hạn lượt gọi"
+            )
+
+        if response.status_code in (401, 403):
+            raise HTTPException(
+                status_code=response.status_code,
+                detail="RapidAPI Key hoặc quyền truy cập không hợp lệ"
+            )
+
+        if not response.is_success:
+            logger.error(
+                "RapidAPI HTTP %s: %s",
+                response.status_code,
+                response.text[:1000]
+            )
+            raise HTTPException(
+                status_code=502,
+                detail=f"RapidAPI trả lỗi HTTP {response.status_code}"
+            )
+
+        try:
+            product_data = response.json()
+        except ValueError:
+            raise HTTPException(
+                status_code=502,
+                detail="RapidAPI không trả về JSON hợp lệ"
+            )
+
+        return {
+            "success": True,
+            "provider": "RapidAPI",
+            "item_id": item_id,
+            "data": product_data
+        }
+
+    except HTTPException:
+        raise
+
+    except httpx.RequestError as exc:
+        logger.error(
+            "RapidAPI connection error: %s",
+            type(exc).__name__
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Không thể kết nối RapidAPI"
+        )
