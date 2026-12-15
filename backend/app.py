@@ -666,21 +666,66 @@ async def fetch_public_taobao_product(item_id: str):
         async with httpx.AsyncClient(timeout=25, follow_redirects=True, headers=headers) as client:
             response = await client.get(url)
     except httpx.RequestError as exc:
-        logger.warning("Public Taobao fetch failed: %s", type(exc).__name__)
+        logger.warning(
+            "TAOBAO_DIAG request_error item_id=%s error_type=%s",
+            item_id, type(exc).__name__
+        )
         raise HTTPException(status_code=502, detail="Không thể truy cập trang sản phẩm Taobao công khai")
 
-    final_host = (urlparse(str(response.url)).hostname or "").lower()
+    final_url = urlparse(str(response.url))
+    final_host = (final_url.hostname or "").lower()
+    content_type = response.headers.get("content-type", "")
+    logger.info(
+        "TAOBAO_DIAG response item_id=%s status=%s final_host=%s final_path=%s content_type=%s body_bytes=%s",
+        item_id, response.status_code, final_host, final_url.path[:160],
+        content_type[:100], len(response.content)
+    )
+
     if response.status_code in (401, 403, 429):
+        logger.warning(
+            "TAOBAO_DIAG access_limited item_id=%s status=%s",
+            item_id, response.status_code
+        )
         raise HTTPException(status_code=503, detail="Taobao đang giới hạn truy cập công khai. Hãy thử lại sau.")
     if not response.is_success:
+        logger.error(
+            "TAOBAO_DIAG http_error item_id=%s status=%s",
+            item_id, response.status_code
+        )
         raise HTTPException(status_code=502, detail=f"Trang Taobao trả HTTP {response.status_code}")
     if not (final_host == "taobao.com" or final_host.endswith(".taobao.com") or
             final_host == "tmall.com" or final_host.endswith(".tmall.com") or
             final_host.endswith(".tmall.hk")):
+        logger.warning(
+            "TAOBAO_DIAG unexpected_redirect item_id=%s final_host=%s final_path=%s",
+            item_id, final_host, final_url.path[:160]
+        )
         raise HTTPException(status_code=503, detail="Taobao chuyển hướng sang trang trung gian/đăng nhập; không lấy được dữ liệu công khai.")
 
     data = _extract_public_product(response.text)
+    parser = ProductHTMLParser()
+    parser.feed(response.text)
+    logger.info(
+        "TAOBAO_DIAG parsed item_id=%s has_og_title=%s has_og_image=%s has_twitter_title=%s has_twitter_image=%s jsonld_blocks=%s title_found=%s image_found=%s price_found=%s",
+        item_id, bool(parser.meta.get("og:title")),
+        bool(parser.meta.get("og:image")),
+        bool(parser.meta.get("twitter:title")),
+        bool(parser.meta.get("twitter:image")),
+        len(parser.jsonld), bool(data["title"]), bool(data["image"]),
+        data["price"] is not None
+    )
     if not data["title"] or not data["image"]:
+        # Log only a short, sanitized marker summary; never dump the full HTML.
+        body_lower = response.text[:200000].lower()
+        markers = {
+            "login_marker": any(x in body_lower for x in ("login.taobao", "passport", "登录", "请登录")),
+            "captcha_marker": any(x in body_lower for x in ("captcha", "验证码", "punish")),
+            "product_marker": any(x in body_lower for x in ("itemprops", "sku", "detail")),
+        }
+        logger.warning(
+            "TAOBAO_DIAG missing_public_fields item_id=%s markers=%s",
+            item_id, json.dumps(markers, ensure_ascii=False)
+        )
         raise HTTPException(status_code=503, detail="Trang sản phẩm không cung cấp đủ dữ liệu công khai (tên/ảnh). Taobao có thể yêu cầu đăng nhập hoặc đã thay đổi cấu trúc trang.")
     return data
 
