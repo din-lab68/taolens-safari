@@ -200,3 +200,116 @@ async def translate(payload: TranslationRequest):
                 status_code=502,
                 detail="Translation processing error"
             )
+
+
+# ==========================================
+# GEMINI AI - TAOLENS
+# ==========================================
+
+@app.get("/api/gemini-test")
+async def gemini_test():
+    api_key = os.getenv("GEMINI_API_KEY")
+
+    if not api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="GEMINI_API_KEY chưa được cấu hình trên Render"
+        )
+
+    url = (
+        "https://generativelanguage.googleapis.com/"
+        "v1beta/models/gemini-3.5-flash-lite:generateContent"
+    )
+
+    payload = {
+        "contents": [
+            {
+                "role": "user",
+                "parts": [
+                    {
+                        "text": (
+                            "Bạn là trợ lý dịch thuật của TaoLens. "
+                            "Hãy dịch câu tiếng Trung '你好，欢迎光临' "
+                            "sang tiếng Việt. "
+                            "Chỉ trả về câu dịch."
+                        )
+                    }
+                ]
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.2,
+            "maxOutputTokens": 100
+        }
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=30) as client:
+            response = await client.post(
+                url,
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key
+                },
+                json=payload
+            )
+
+        if response.status_code == 429:
+            raise HTTPException(
+                status_code=429,
+                detail="Gemini đang giới hạn lượt gọi. Kiểm tra quota."
+            )
+
+        if not response.is_success:
+            logger.error(
+                "Gemini HTTP %s: %s",
+                response.status_code,
+                response.text[:1000]
+            )
+            raise HTTPException(
+                status_code=502,
+                detail=f"Gemini API trả lỗi HTTP {response.status_code}"
+            )
+
+        data = response.json()
+
+        candidates = data.get("candidates", [])
+
+        if not candidates:
+            raise HTTPException(
+                status_code=502,
+                detail="Gemini không trả về nội dung"
+            )
+
+        parts = candidates[0].get("content", {}).get("parts", [])
+
+        translated = "".join(
+            part.get("text", "")
+            for part in parts
+        ).strip()
+
+        if not translated:
+            raise HTTPException(
+                status_code=502,
+                detail="Gemini trả về nội dung rỗng"
+            )
+
+        return {
+            "success": True,
+            "provider": "Gemini",
+            "model": "gemini-3.5-flash-lite",
+            "test_translation": translated
+        }
+
+    except HTTPException:
+        raise
+
+    except httpx.RequestError as exc:
+        logger.error(
+            "Gemini connection error: %s",
+            type(exc).__name__
+        )
+        raise HTTPException(
+            status_code=502,
+            detail="Không thể kết nối Gemini API"
+        )
